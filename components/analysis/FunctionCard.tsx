@@ -7,6 +7,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { ParsedFunction } from '@/lib/types';
 import { FunctionTester } from '@/components/testing/FunctionTester';
 import { 
@@ -152,14 +159,39 @@ export function FunctionCard({ func }: FunctionCardProps) {
         <div className="w-full space-y-2">
           <FunctionTester func={func} />
           
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="w-full border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
-          >
-            <Code2 className="mr-2 h-4 w-4" />
-            View Code
-          </Button>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+              >
+                <Code2 className="mr-2 h-4 w-4" />
+                View Code
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-4xl max-h-[80vh] bg-slate-900 border-slate-600 text-slate-200">
+              <DialogHeader>
+                <DialogTitle className="text-white flex items-center gap-2">
+                  <Code2 className="h-5 w-5" />
+                  {func.name} - Function Code
+                </DialogTitle>
+              </DialogHeader>
+              <div className="mt-4">
+                <div className="bg-slate-800 border border-slate-600 rounded-lg p-4 max-h-[60vh] overflow-auto">
+                  <pre className="text-sm text-slate-300 font-mono whitespace-pre-wrap">
+                    <code>{func.code}</code>
+                  </pre>
+                </div>
+                <div className="mt-4 text-xs text-slate-400 space-y-1">
+                  <div><span className="font-medium">Type:</span> {func.type}</div>
+                  <div><span className="font-medium">Return Type:</span> {func.returnType || 'None'}</div>
+                  <div><span className="font-medium">Complexity:</span> {func.complexity}</div>
+                  <div><span className="font-medium">Lines of Code:</span> {func.code.split('\n').length}</div>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </CardFooter>
     </Card>

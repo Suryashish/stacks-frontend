@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { connect, disconnect, isConnected, getLocalStorage } from '@stacks/connect';
+
 import { 
   Code2, 
   GitBranch, 
@@ -12,7 +14,10 @@ import {
   Menu,
   X,
   Github,
-  ExternalLink
+  ExternalLink,
+  Wallet,
+  LogOut,
+  User
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -24,6 +29,70 @@ interface HeaderProps {
 
 export function Header({ onNewContract, onAnalyze, isAnalyzing }: HeaderProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isWalletConnected, setIsWalletConnected] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [userAddress, setUserAddress] = useState<string>('');
+
+  // Check wallet connection status on mount
+  useEffect(() => {
+    const checkConnection = () => {
+      const connected = isConnected();
+      setIsWalletConnected(connected);
+      
+      if (connected) {
+        const userData = getLocalStorage();
+        if (userData?.addresses?.stx?.[0]?.address) {
+          setUserAddress(userData.addresses.stx[0].address);
+        }
+      }
+    };
+
+    checkConnection();
+  }, []);
+
+  const connectWallet = async () => {
+    try {
+      setIsConnecting(true);
+      
+      // Check if already connected
+      if (isConnected()) {
+        console.log('Already authenticated');
+        return;
+      }
+
+      // Connect to wallet
+      const response = await connect();
+      console.log('Connected:', response.addresses);
+      
+      setIsWalletConnected(true);
+      if (response.addresses?.stx?.[0]?.address) {
+        setUserAddress(response.addresses.stx[0].address);
+      }
+    //   make sure to reload the page to update the state
+    window.location.reload();
+
+    } catch (error) {
+      console.error('Failed to connect wallet:', error);
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const disconnectWallet = () => {
+    try {
+      disconnect();
+      setIsWalletConnected(false);
+      setUserAddress('');
+      console.log('User disconnected');
+    } catch (error) {
+      console.error('Failed to disconnect wallet:', error);
+    }
+  };
+
+  const truncateAddress = (address: string) => {
+    if (!address) return '';
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  };
 
   return (
     <header className="glass-effect sticky top-0 z-50 border-b border-white/10">
@@ -38,10 +107,10 @@ export function Header({ onNewContract, onAnalyze, isAnalyzing }: HeaderProps) {
               </div>
               <div>
                 <h1 className="text-xl font-bold text-white">
-                  Clarity Analyzer
+                  Interrolation
                 </h1>
                 <p className="text-xs text-slate-400 hidden sm:block">
-                  Smart Contract Analysis Platform
+                  Development on a new level
                 </p>
               </div>
             </div>
@@ -65,15 +134,6 @@ export function Header({ onNewContract, onAnalyze, isAnalyzing }: HeaderProps) {
             >
               <GitBranch className="h-4 w-4 mr-2" />
               Dependencies
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-slate-300 hover:text-white hover:bg-white/10"
-            >
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
             </Button>
           </nav>
 
@@ -111,16 +171,44 @@ export function Header({ onNewContract, onAnalyze, isAnalyzing }: HeaderProps) {
               </Button>
             )}
 
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-slate-400 hover:text-white"
-              asChild
-            >
-              <Link href="https://github.com" target="_blank" rel="noopener noreferrer">
-                <Github className="h-4 w-4" />
-              </Link>
-            </Button>
+            {/* Wallet Connection */}
+            {!isWalletConnected ? (
+              <Button
+                onClick={connectWallet}
+                disabled={isConnecting}
+                className="bg-gradient-to-r from-orange-500 to-yellow-600 hover:from-orange-600 hover:to-yellow-700 text-white border-0"
+              >
+                {isConnecting ? (
+                  <>
+                    <div className="animate-spin h-4 w-4 mr-2 border-2 border-white/30 border-t-white rounded-full" />
+                    Connecting...
+                  </>
+                ) : (
+                  <>
+                    <Wallet className="h-4 w-4 mr-2" />
+                    Connect Wallet
+                  </>
+                )}
+              </Button>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <div className="hidden sm:flex items-center space-x-2 px-3 py-2 bg-green-500/10 border border-green-500/30 rounded-lg">
+                  <User className="h-4 w-4 text-green-400" />
+                  <span className="text-sm text-green-400 font-mono">
+                    {truncateAddress(userAddress)}
+                  </span>
+                </div>
+                <Button
+                  onClick={disconnectWallet}
+                  variant="ghost"
+                  size="sm"
+                  className="text-slate-400 hover:text-red-400 hover:bg-red-400/10"
+                  title="Disconnect Wallet"
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
 
             {/* Mobile menu button */}
             <Button
@@ -160,15 +248,6 @@ export function Header({ onNewContract, onAnalyze, isAnalyzing }: HeaderProps) {
                 Dependencies
               </Button>
 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-start text-slate-300 hover:text-white hover:bg-white/10"
-              >
-                <Settings className="h-4 w-4 mr-2" />
-                Settings
-              </Button>
-
               {onNewContract && (
                 <Button
                   variant="outline"
@@ -180,6 +259,47 @@ export function Header({ onNewContract, onAnalyze, isAnalyzing }: HeaderProps) {
                   New Contract
                 </Button>
               )}
+
+              {/* Mobile Wallet Connection */}
+              <div className="pt-2 border-t border-white/10 mt-2">
+                {!isWalletConnected ? (
+                  <Button
+                    onClick={connectWallet}
+                    disabled={isConnecting}
+                    className="w-full justify-start bg-gradient-to-r from-orange-500 to-yellow-600 hover:from-orange-600 hover:to-yellow-700 text-white border-0"
+                  >
+                    {isConnecting ? (
+                      <>
+                        <div className="animate-spin h-4 w-4 mr-2 border-2 border-white/30 border-t-white rounded-full" />
+                        Connecting...
+                      </>
+                    ) : (
+                      <>
+                        <Wallet className="h-4 w-4 mr-2" />
+                        Connect Wallet
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center space-x-2 px-3 py-2 bg-green-500/10 border border-green-500/30 rounded-lg">
+                      <User className="h-4 w-4 text-green-400" />
+                      <span className="text-sm text-green-400 font-mono">
+                        {truncateAddress(userAddress)}
+                      </span>
+                    </div>
+                    <Button
+                      onClick={disconnectWallet}
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-start text-red-400 hover:text-red-300 hover:bg-red-400/10"
+                    >
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Disconnect Wallet
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
